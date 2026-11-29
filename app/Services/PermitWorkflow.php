@@ -68,6 +68,8 @@ class PermitWorkflow
             $permit->update(['status' => $to] + $extra);
             $this->log($permit, $user, $from, $to, $note);
         });
+
+        DB::afterCommit(fn () => app(PermitNotifier::class)->transitioned($permit, $to, $note));
     }
 
     private function log(PermitRequest $permit, User $user, ?string $from, string $to, ?string $note = null): void
@@ -237,4 +239,17 @@ class PermitWorkflow
             throw new DomainException('Hanya pemohon dari departemen ini yang bisa melakukan aksi ini.');
         }
     }
+    
+    public function sendReminder(PermitRequest $permit, User $user): void
+    {
+        $this->requireRole($user, self::HSE_ROLES);
+
+        if (! in_array($permit->status, ['diterbitkan', 'berjalan'])) {
+            throw new DomainException('Pengingat hanya untuk izin yang sedang berlaku.');
+        }
+
+        if (app(PermitNotifier::class)->reminder($permit) === 0) {
+            throw new DomainException('Tidak ada email yang terkirim. Cek apakah ada akun pemohon di departemen ini, atau cek log.');
+        }
+}
 }

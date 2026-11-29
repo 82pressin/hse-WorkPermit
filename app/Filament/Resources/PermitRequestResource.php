@@ -340,6 +340,16 @@ class PermitRequestResource extends Resource
                         fn () => app(PermitWorkflow::class)->reject($r, auth()->user(), $data['note']),
                         'Permohonan ditolak'
                     )),
+
+                Tables\Actions\Action::make('send_reminder')
+                    ->label('Kirim Pengingat')->icon('heroicon-o-bell-alert')->color('warning')
+                    ->requiresConfirmation()
+                    ->modalDescription('Email pengingat dikirim ke pemohon departemen ini.')
+                    ->visible(fn (PermitRequest $r) => in_array($r->status, ['diterbitkan', 'berjalan']) && $isHse())
+                    ->action(fn (PermitRequest $r) => static::runWorkflow(
+                        fn () => app(PermitWorkflow::class)->sendReminder($r, auth()->user()),
+                        'Pengingat terkirim'
+                    )),
                     
                 Tables\Actions\Action::make('resubmit')
                     ->label('Ajukan Ulang')->icon('heroicon-o-paper-airplane')

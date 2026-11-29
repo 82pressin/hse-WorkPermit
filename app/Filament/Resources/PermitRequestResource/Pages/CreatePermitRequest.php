@@ -21,5 +21,6 @@ class CreatePermitRequest extends CreateRecord
     protected function afterCreate(): void
     {
         app(\App\Services\PermitWorkflow::class)->logSubmitted($this->record, auth()->user());
+        app(\App\Services\PermitNotifier::class)->transitioned($this->record, 'review_hse');
     }
 }
