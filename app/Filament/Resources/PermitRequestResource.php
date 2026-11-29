@@ -134,10 +134,12 @@ class PermitRequestResource extends Resource
                                 'dokumen_k3' => 'Dokumen K3 personel',
                                 'lainnya' => 'Lainnya',
                             ]),
+                            
                             Forms\Components\FileUpload::make('file_path')
                                 ->label('File')
                                 ->required()
-                                ->disk('public')
+                                ->disk(config('filesystems.permit_documents_disk'))
+                                ->visibility('private')
                                 ->directory('permit-documents')
                                 ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
                                 ->maxSize(10240)
@@ -256,8 +258,6 @@ class PermitRequestResource extends Resource
                         fn () => app(PermitWorkflow::class)->approveJsea($r, auth()->user()),
                         'JSEA disetujui'
                     )),
-
-                
 
                 Tables\Actions\Action::make('return_jsea')
                     ->label('Kembalikan JSEA')->icon('heroicon-o-arrow-uturn-left')->color('danger')

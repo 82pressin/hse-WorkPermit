@@ -14,6 +14,7 @@ return [
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
+    'permit_documents_disk' => env('PERMIT_FILES_DISK', 'local'),
 
     /*
     |--------------------------------------------------------------------------
