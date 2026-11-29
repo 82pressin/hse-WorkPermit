@@ -351,6 +351,16 @@ class PermitRequestResource extends Resource
                         'Pengingat terkirim'
                     )),
                     
+                Tables\Actions\Action::make('timeline')
+                    ->label('Riwayat')->icon('heroicon-o-clock')->color('gray')
+                    ->modalHeading(fn (PermitRequest $r) => 'Riwayat: ' . $r->vendor_name)
+                    ->modalContent(fn (PermitRequest $r) => view('filament.permit-timeline', [
+                        'histories' => $r->histories()->with('user')->oldest('id')->get(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup')
+                    ->visible(fn () => ! in_array(auth()->user()->role, PermitRequest::RESTRICTED_ROLES)),
+                    
                 Tables\Actions\Action::make('resubmit')
                     ->label('Ajukan Ulang')->icon('heroicon-o-paper-airplane')
                     ->requiresConfirmation()
