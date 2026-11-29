@@ -77,6 +77,7 @@ class PermitRequest extends Model
         'penyusunan_surat' => 'Penyusunan Surat Izin',
         'menunggu_gm' => 'Menunggu TTD GM',
         'diterbitkan' => 'Diterbitkan',
+        'berjalan' => 'Pekerjaan Berjalan',
         'selesai' => 'Selesai',
         'ditolak' => 'Ditolak',
     ];
@@ -92,7 +93,7 @@ class PermitRequest extends Model
 
     public function latestRevisionNote(): ?string
     {
-        return $this->histories()->where('to_status', 'perlu_revisi')->latest('id')->value('note');
+        return $this->histories()->whereIn('to_status', ['perlu_revisi', 'ditolak'])->latest('id')->value('note');
     }
 
     public const JSEA_APPROVER_ROLES = ['spv_hse', 'ka_dept_ga'];
@@ -102,8 +103,8 @@ class PermitRequest extends Model
     
     // Status di mana tiap role punya giliran bertindak
     public const ACTIVE_STATUSES = [
-        'foreman_hse' => ['review_hse', 'penyusunan_surat'],
-        'spv_hse' => ['review_hse', 'menunggu_jsea', 'penyusunan_surat'],
+        'foreman_hse' => ['review_hse', 'penyusunan_surat', 'berjalan'],
+        'spv_hse' => ['review_hse', 'menunggu_jsea', 'penyusunan_surat', 'berjalan'],
         'ka_dept_ga' => ['menunggu_jsea'],
         'gm' => ['menunggu_gm'],
     ];
@@ -121,4 +122,15 @@ class PermitRequest extends Model
             ->where('approver_role', $role)
             ->exists();
     }
+
+    // Status setelah surat terbit (PDF final boleh diunduh)
+    public const ISSUED_STATUSES = ['diterbitkan', 'berjalan', 'selesai'];
+
+    // Siapa boleh menolak, tergantung status saat ini
+    public const REJECT_ROLES = [
+        'review_hse' => ['foreman_hse', 'spv_hse'],
+        'penyusunan_surat' => ['foreman_hse', 'spv_hse'],
+        'menunggu_jsea' => ['spv_hse', 'ka_dept_ga'],
+        'menunggu_gm' => ['gm'],
+    ];
 }

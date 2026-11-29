@@ -60,8 +60,7 @@ class PermitWorkflow
     {
         DB::transaction(function () use ($permit, $user, $to, $note, $extra) {
             $from = $permit->status;
-
-            if ($to === 'perlu_revisi') {
+            if (in_array($to, ['perlu_revisi', 'ditolak'])) {
                 $permit->approvals()
                 ->whereNull('expired_at')
                 ->update(['expired_at' => now()]);
@@ -191,5 +190,51 @@ class PermitWorkflow
         $permit->number_sequence = $next;
         $permit->permit_number = sprintf('%d/IK/UM/KRM/%s/%d', $next, $roman[now()->month], $year);
         $permit->save();
+    }
+
+    public function confirmReceived(PermitRequest $permit, User $user): void
+    {
+        $this->requireStatus($permit, 'diterbitkan');
+        $this->requireRequester($permit, $user);
+
+        $this->transition($permit, $user, 'berjalan', 'Surat izin diterima departemen pemohon');
+    }
+
+    public function confirmFinished(PermitRequest $permit, User $user): void
+    {
+        $this->requireStatus($permit, 'berjalan');
+
+        if (! in_array($user->role, self::HSE_ROLES)) {
+            $this->requireRequester($permit, $user);
+        }
+
+        $this->transition($permit, $user, 'selesai', 'Pekerjaan dikonfirmasi selesai');
+    }
+
+    public function reject(PermitRequest $permit, User $user, string $note): void
+    {
+        $roles = PermitRequest::REJECT_ROLES[$permit->status] ?? null;
+
+        if ($roles === null) {
+            throw new DomainException('Permohonan pada status ini tidak bisa ditolak.');
+        }
+
+        $this->requireRole($user, $roles);
+
+        if (trim($note) === '') {
+            throw new DomainException('Alasan penolakan wajib diisi.');
+        }
+
+        $this->transition($permit, $user, 'ditolak', $note);
+    }
+
+    private function requireRequester(PermitRequest $permit, User $user): void
+    {
+        $ok = $user->role === 'admin'
+            || ($user->role === 'pemohon' && $user->department === $permit->department);
+
+        if (! $ok) {
+            throw new DomainException('Hanya pemohon dari departemen ini yang bisa melakukan aksi ini.');
+        }
     }
 }

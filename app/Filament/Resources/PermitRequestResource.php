@@ -194,11 +194,34 @@ class PermitRequestResource extends Resource
                         default => 'gray',
                     }),
 
-                Tables\Columns\TextColumn::make('revision_note')->label('Catatan revisi')
-                    ->getStateUsing(fn (PermitRequest $r) => $r->status === 'perlu_revisi' ? $r->latestRevisionNote() : null)
+                Tables\Columns\TextColumn::make('revision_note')->label('Catatan Revisi')
+                    ->getStateUsing(fn (PermitRequest $r) => in_array($r->status, ['perlu_revisi', 'ditolak']) ? $r->latestRevisionNote() : null)
                     ->placeholder('-')->wrap(),
 
                 Tables\Columns\TextColumn::make('start_date')->label('Mulai')->date('d M Y'),
+                Tables\Columns\TextColumn::make('days_left')->label('Sisa waktu')
+                    ->visible(fn () => ! in_array(auth()->user()->role, PermitRequest::RESTRICTED_ROLES))
+                    ->getStateUsing(function (PermitRequest $r) {
+                        if (! in_array($r->status, ['diterbitkan', 'berjalan'])) {
+                            return null;
+                        }
+
+                        $days = (int) now()->startOfDay()->diffInDays($r->end_date->startOfDay(), false);
+
+                        return match (true) {
+                            $days > 0 => "{$days} hari lagi",
+                            $days === 0 => 'Hari terakhir',
+                            default => 'Lewat ' . abs($days) . ' hari',
+                        };
+                    })
+                    ->badge()
+                    ->color(fn (?string $state) => match (true) {
+                        $state === null => 'gray',
+                        str_starts_with($state, 'Lewat'), $state === 'Hari terakhir' => 'danger',
+                        (int) $state <= 3 => 'warning',
+                        default => 'success',
+                    })
+                    ->placeholder('-'),
                 Tables\Columns\TextColumn::make('end_date')->label('Selesai')->date('d M Y'),])
                     ->defaultSort('created_at', 'desc')
                     ->actions([
@@ -248,12 +271,12 @@ class PermitRequestResource extends Resource
                     )),
 
                 Tables\Actions\Action::make('pdf')
-                    ->label(fn (PermitRequest $r) => in_array($r->status, ['diterbitkan', 'selesai']) ? 'Unduh Surat Izin' : 'Pratinjau Surat')
+                    ->label(fn (PermitRequest $r) => in_array($r->status, PermitRequest::ISSUED_STATUSES) ? 'Unduh Surat Izin' : 'Pratinjau Surat')
                     ->icon('heroicon-o-document-text')
                     ->url(fn (PermitRequest $r) => route('permits.pdf', $r->id))
                     ->openUrlInNewTab()
                     ->visible(function (PermitRequest $r) {
-                        if (in_array($r->status, ['diterbitkan', 'selesai'])) {
+                        if (in_array($r->status, PermitRequest::ISSUED_STATUSES)) {
                             return true;
                         }
                         return in_array($r->status, ['penyusunan_surat', 'menunggu_gm'])
@@ -288,6 +311,36 @@ class PermitRequestResource extends Resource
                         'Dikembalikan, mulai lagi dari review HSE'
                     )),
 
+                Tables\Actions\Action::make('confirm_received')
+                    ->label('Konfirmasi Diterima')->icon('heroicon-o-inbox-arrow-down')->color('success')
+                    ->requiresConfirmation()
+                    ->modalDescription('Dengan ini departemen mengonfirmasi bahwa surat izin kerja sudah diterima.')
+                    ->visible(fn (PermitRequest $r) => $r->status === 'diterbitkan' && static::isRequester($r))
+                    ->action(fn (PermitRequest $r) => static::runWorkflow(
+                        fn () => app(PermitWorkflow::class)->confirmReceived($r, auth()->user()),
+                        'Surat izin dikonfirmasi diterima'
+                    )),
+
+                Tables\Actions\Action::make('confirm_finished')
+                    ->label('Konfirmasi Pekerjaan Selesai')->icon('heroicon-o-flag')->color('success')
+                    ->requiresConfirmation()
+                    ->modalDescription('Pastikan pekerjaan benar-benar sudah selesai dijalankan.')
+                    ->visible(fn (PermitRequest $r) => $r->status === 'berjalan' && ($isHse() || static::isRequester($r)))
+                    ->action(fn (PermitRequest $r) => static::runWorkflow(
+                        fn () => app(PermitWorkflow::class)->confirmFinished($r, auth()->user()),
+                        'Pekerjaan dikonfirmasi selesai'
+                    )),
+
+                Tables\Actions\Action::make('reject')
+                    ->label('Tolak')->icon('heroicon-o-x-circle')->color('danger')
+                    ->form([Forms\Components\Textarea::make('note')->label('Alasan penolakan')->required()])
+                    ->modalDescription('Penolakan bersifat final. Pemohon harus mengajukan permohonan baru.')
+                    ->visible(fn (PermitRequest $r) => in_array(auth()->user()->role, PermitRequest::REJECT_ROLES[$r->status] ?? []))
+                    ->action(fn (PermitRequest $r, array $data) => static::runWorkflow(
+                        fn () => app(PermitWorkflow::class)->reject($r, auth()->user(), $data['note']),
+                        'Permohonan ditolak'
+                    )),
+                    
                 Tables\Actions\Action::make('resubmit')
                     ->label('Ajukan Ulang')->icon('heroicon-o-paper-airplane')
                     ->requiresConfirmation()
@@ -319,5 +372,13 @@ class PermitRequestResource extends Resource
 
         return in_array($role, PermitRequest::RESTRICTED_ROLES)
             && ! in_array($state, PermitRequest::ACTIVE_STATUSES[$role]);
+    }
+
+    protected static function isRequester(PermitRequest $r): bool
+    {
+        $user = auth()->user();
+
+        return $user->role === 'admin'
+            || ($user->role === 'pemohon' && $user->department === $r->department);
     }
 }

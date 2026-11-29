@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Filament\Resources\PermitRequestResource;
 use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\PermitRequest;
 
 class PermitPdfController extends Controller
 {
@@ -14,7 +15,7 @@ class PermitPdfController extends Controller
         // pakai query resource, jadi otomatis mengikuti aturan visibilitas per role
         $permit = PermitRequestResource::getEloquentQuery()->findOrFail($permit);
 
-        $final = in_array($permit->status, ['diterbitkan', 'selesai']);
+        $final = in_array($permit->status, PermitRequest::ISSUED_STATUSES);
         $draft = in_array($permit->status, ['penyusunan_surat', 'menunggu_gm'])
             && in_array(auth()->user()->role, ['foreman_hse', 'spv_hse', 'gm', 'admin']);
 
