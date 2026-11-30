@@ -41,6 +41,16 @@ class PermitRequestResource extends Resource
         };
     }
 
+    public static function canDelete(Model $record): bool
+    {
+        return auth()->user()?->role === 'admin';
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return auth()->user()?->role === 'admin';
+    }
+
     protected static function runWorkflow(\Closure $callback, string $successMessage): void
     {
         try {
@@ -379,11 +389,6 @@ class PermitRequestResource extends Resource
             'create' => Pages\CreatePermitRequest::route('/create'),
             'edit' => Pages\EditPermitRequest::route('/{record}/edit'),
         ];
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return auth()->user()->role === 'admin';
     }
 
     protected static function isMaskedFor(string $state): bool
