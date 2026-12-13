@@ -187,7 +187,9 @@ class PermitWorkflow
         $year = now()->year;
         $roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
-        $next = (int) PermitRequest::where('permit_number', 'like', "%/{$year}")->max('number_sequence') + 1;
+        $next = (int) PermitRequest::where('permit_number', 'like', "%/{$year}")
+            ->lockForUpdate()
+            ->max('number_sequence') + 1;
 
         $permit->number_sequence = $next;
         $permit->permit_number = sprintf('%d/IK/UM/KRM/%s/%d', $next, $roman[now()->month], $year);
