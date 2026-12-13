@@ -1,6 +1,6 @@
 # Digital Work Permit System (HSE)
 
-A web application for managing vendor work permit requests in the Health, Safety, and Environment (HSE) Division of PT Krama Yudha Ratu Motor. Built as part of an internship project. It replaces printed forms and wet signatures with a traceable digital approval flow.
+A web application for managing vendor work permit requests in the Health, Safety, and Environment (HSE) Division of PT XYZ (censored for privacy reasons). Built as part of an internship project. It replaces printed forms and wet signatures with a traceable digital approval flow.
 
 ## Features
 
@@ -18,7 +18,7 @@ A web application for managing vendor work permit requests in the Health, Safety
 
 Laravel, Filament 3 (Livewire), dompdf, MySQL (production) or SQLite (local and tests), PHPUnit. Documents are kept in private storage.
 
-## Running locally
+## Running Locally
 
 Prerequisites: PHP, Composer, Node.js, and the PHP extensions Laravel requires.
 
